@@ -48,7 +48,8 @@ Client configuration:
   disappear.
 - GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
 - Wrangler secrets (owner-side): OAuth app credentials
-- Registry listing in the MCP registry after first deploy
+- Listed in the official MCP registry as `org.relaton/mcp` (domain-verified
+  via a DNS TXT record; publish with `mcp-publisher publish`)
 
 ## Laws (binding)
 
