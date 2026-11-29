@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "org.relaton/mcp",
+  "title": "Relaton",
+  "description": "MCP access to the Relaton Index: search, resolve, relations, timelines, 7-style citations.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/relaton/relaton-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.relaton.org/mcp"
+    }
+  ]
+}
