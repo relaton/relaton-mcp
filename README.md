@@ -19,8 +19,12 @@ Exposes the Relaton Index (api.relaton.org v3) to AI agents over MCP:
   - `format_citation` — any record/key → ISO 690, Chicago, APA, MLA, BibTeX, RIS, CSL-JSON
 - Transport: stateless Streamable HTTP at `/mcp` (`createMcpHandler`,
   agents SDK + MCP SDK v2 — no session, no Durable Object)
-- OAuth: deferred (read-only MVP); the handler supports an
-  `OAuthProvider` wrapper when the owner registers the OAuth app
+- OAuth 2.1 (RFC 9728): serves `/.well-known/oauth-protected-resource` and
+  supports enforced Bearer token introspection (`OAUTH_REQUIRED=true`,
+  `OAUTH_ISSUER`, `OAUTH_INTROSPECTION_URL`, `OAUTH_CLIENT_ID`,
+  `OAUTH_CLIENT_SECRET`). Defaults to `OAUTH_REQUIRED=false` so public
+  read-only tools remain accessible to registry clients until write scopes are
+  enabled.
 
 The killer pair for agents: pubid identifier resolution (any id string →
 canonical candidates) and citation formatting (any record → correct citation

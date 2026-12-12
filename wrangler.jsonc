@@ -4,7 +4,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["nodejs_compat"],
-  "vars": { "API_BASE": "https://api-relaton-org.relaton.workers.dev" },
+  "vars": {
+    "API_BASE": "https://api-relaton-org.relaton.workers.dev",
+    "OAUTH_REQUIRED": "false",
+    "OAUTH_RESOURCE": "https://mcp.relaton.org/mcp",
+    "OAUTH_SCOPES": "mcp:read"
+  },
   "workers_dev": true,
   "observability": {
     "enabled": true
