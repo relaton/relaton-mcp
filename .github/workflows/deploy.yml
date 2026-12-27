@@ -21,3 +21,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+      - name: Smoke test the hosted endpoint
+        run: npm run smoke -- https://mcp.relaton.org/mcp

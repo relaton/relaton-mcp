@@ -1,16 +1,48 @@
 {
-  "name": "relaton-mcp",
+  "name": "@relaton/mcp",
   "version": "0.1.0",
-  "private": true,
+  "description": "Relaton MCP server — Model Context Protocol access to the Relaton Index: ranked search, identifier resolution, citations in 7 styles, relation graph, realizations, timelines, per-flavor updates",
+  "license": "BSD-2-Clause",
   "type": "module",
+  "bin": {
+    "relaton-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "server.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/relaton/relaton-mcp.git"
+  },
+  "homepage": "https://github.com/relaton/relaton-mcp#readme",
+  "bugs": "https://github.com/relaton/relaton-mcp/issues",
+  "keywords": [
+    "relaton",
+    "mcp",
+    "model-context-protocol",
+    "standards",
+    "bibliographic",
+    "iso",
+    "citation"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260816.1",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^4.1.10",
     "wrangler": "^4.123.0"
