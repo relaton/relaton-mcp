@@ -40,10 +40,11 @@ function stubApi(payload: unknown, status = 200) {
   );
 }
 
+const server = () => createMcpHandler(() => createServer("https://api.relaton.org"));
+
 describe("relaton MCP server", () => {
   it("answers initialize with the server identity", async () => {
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 1, "initialize", {
+    const { result } = await rpc(server(), 1, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
       clientInfo: { name: "vitest", version: "0" },
@@ -53,63 +54,160 @@ describe("relaton MCP server", () => {
     expect(info.version).toBe("0.1.0");
   });
 
-  it("lists the seven corpus tools", async () => {
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 2, "tools/list");
+  it("lists the corpus tools", async () => {
+    const { result } = await rpc(server(), 2, "tools/list");
     const names = (result.tools as { name: string }[]).map((t) => t.name);
     expect(names).toEqual([
       "search",
       "resolve",
-      "get_record",
-      "get_relations",
-      "get_citation_chain",
-      "get_timeline",
-      "format_citation",
+      "cite",
+      "get_document",
+      "graph",
+      "realizations",
+      "timeline",
+      "citation_chain",
+      "updates",
     ]);
   });
 
-  it("search tool returns the corpus page as text", async () => {
-    stubApi({ items: [{ key: "iso-9001-2015", title: "Quality management systems" }], has_more: false });
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 3, "tools/call", {
+  it("search tool hits /v3/search and forwards filters plus the semantic flag", async () => {
+    stubApi({ items: [{ key: "ISO 9001:2015", title: "Quality management systems" }], next_cursor: null });
+    const { result } = await rpc(server(), 3, "tools/call", {
       name: "search",
-      arguments: { q: "quality", flavor: "iso", limit: 1 },
+      arguments: { q: "quality", flavor: "iso", limit: 1, semantic: false, doctype: "standard", year: 2015 },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;
-    expect(text).toContain("iso-9001-2015");
-    const url = (vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0];
-    expect(new URL(url).searchParams.get("flavor")).toBe("iso");
+    expect(text).toContain("ISO 9001:2015");
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/search");
+    expect(url.searchParams.get("flavor")).toBe("iso");
+    expect(url.searchParams.get("semantic")).toBe("0");
+    expect(url.searchParams.get("doctype")).toBe("standard");
+    expect(url.searchParams.get("year")).toBe("2015");
     expect(result.isError).toBeUndefined();
   });
 
+  it("search without q falls back to the key-ordered filter listing", async () => {
+    stubApi({ items: [{ key: "ISO 9001:2015", title: "Quality management systems" }], next_cursor: null });
+    const { result } = await rpc(server(), 16, "tools/call", {
+      name: "search",
+      arguments: { flavor: "iso", year: 2015, limit: 2 },
+    });
+    expect(result.isError).toBeUndefined();
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/documents");
+    expect(url.searchParams.get("flavor")).toBe("iso");
+    expect(url.searchParams.get("year")).toBe("2015");
+    expect(url.searchParams.has("semantic")).toBe(false);
+  });
+
   it("resolve tool surfaces parsed components and candidates", async () => {
-    stubApi({ input: "ISO 9001:2015", parse_ok: true, candidates: [{ key: "iso-9001-2015", match: "exact" }] });
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 4, "tools/call", {
+    stubApi({ input: "ISO 9001:2015", parse_ok: true, candidates: [{ key: "ISO 9001:2015", match: "exact" }] });
+    const { result } = await rpc(server(), 4, "tools/call", {
       name: "resolve",
-      arguments: { q: "ISO 9001:2015" },
+      arguments: { q: "ISO 9001:2015", flavor: "iso", limit: 5 },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;
     expect(text).toContain("parse_ok");
-    expect(text).toContain("iso-9001-2015");
+    expect(text).toContain("ISO 9001:2015");
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/resolve");
+    expect(url.searchParams.get("limit")).toBe("5");
   });
 
-  it("get_record tool returns the full record", async () => {
-    stubApi({ key: "iso-9001-2015", docid: "ISO 9001:2015" });
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 5, "tools/call", {
-      name: "get_record",
-      arguments: { key: "iso-9001-2015" },
+  it("get_document tool returns the full record", async () => {
+    stubApi({ key: "ISO 9001:2015", docid: "ISO 9001:2015" });
+    const { result } = await rpc(server(), 5, "tools/call", {
+      name: "get_document",
+      arguments: { key: "ISO 9001:2015" },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;
     expect(text).toContain("ISO 9001:2015");
   });
 
-  it("format_citation without key or record reports a usage error, not a crash", async () => {
+  it("get_document xml fetches the text serialization", async () => {
+    stubApi("<bibdata><title>ISO 9001</title></bibdata>");
+    const { result } = await rpc(server(), 6, "tools/call", {
+      name: "get_document",
+      arguments: { key: "ISO 9001:2015", format: "xml" },
+    });
+    const text = (result.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toContain("<bibdata>");
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.searchParams.get("format")).toBe("xml");
+  });
+
+  it("graph tool passes depth and types to the graph endpoint", async () => {
+    stubApi({ nodes: [], edges: [] });
+    const { result } = await rpc(server(), 7, "tools/call", {
+      name: "graph",
+      arguments: { key: "ISO 9001:2015", depth: 2, types: "obsoletes,amends" },
+    });
+    expect(result.isError).toBeUndefined();
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/documents/ISO%209001%3A2015/graph");
+    expect(url.searchParams.get("depth")).toBe("2");
+    expect(url.searchParams.get("types")).toBe("obsoletes,amends");
+  });
+
+  it("realizations tool hits the realizations endpoint", async () => {
+    stubApi({ work: "ISO 9001:2015", realizations: [{ flavor: "iso", key: "ISO 9001:2015", primary: true }] });
+    const { result } = await rpc(server(), 8, "tools/call", {
+      name: "realizations",
+      arguments: { key: "ISO 9001:2015" },
+    });
+    const text = (result.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toContain("realizations");
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/documents/ISO%209001%3A2015/realizations");
+  });
+
+  it("timeline tool hits the timeline endpoint", async () => {
+    stubApi({ events: [] });
+    await rpc(server(), 9, "tools/call", { name: "timeline", arguments: { key: "ISO 9001:2015" } });
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/documents/ISO%209001%3A2015/timeline");
+  });
+
+  it("citation_chain tool hits the chain endpoint", async () => {
+    stubApi({ chain: [] });
+    await rpc(server(), 10, "tools/call", { name: "citation_chain", arguments: { key: "ISO 9001:2015" } });
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/citations/ISO%209001%3A2015/chain");
+  });
+
+  it("updates tool passes since and filters the fleet list to one flavor", async () => {
+    stubApi({ generated_at: "2026-12-27T00:00:00Z", flavors: [{ flavor: "iso" }, { flavor: "iec" }] });
+    const { result } = await rpc(server(), 11, "tools/call", {
+      name: "updates",
+      arguments: { since: "2026-12-20", flavor: "iso" },
+    });
+    const text = (result.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toContain('"iso"');
+    expect(text).not.toContain('"iec"');
+    const url = new URL((vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string])[0]);
+    expect(url.pathname).toBe("/v3/updates");
+    expect(url.searchParams.get("since")).toBe("2026-12-20");
+  });
+
+  it("cite tool POSTs the key and style to /v3/cite and returns the citation", async () => {
+    stubApi({ key: "ISO 9001:2015", style: "bibtex", lang: null, citation: "@misc{ISO90012015}" });
+    const { result } = await rpc(server(), 12, "tools/call", {
+      name: "cite",
+      arguments: { key: "ISO 9001:2015", style: "bibtex" },
+    });
+    const text = (result.content as { type: string; text: string }[])[0]!.text;
+    expect(text).toContain("@misc{ISO90012015}");
+    const call = vi.mocked(globalThis.fetch).mock.calls[0] as unknown as [string, RequestInit];
+    expect(new URL(call[0]).pathname).toBe("/v3/cite");
+    expect(call[1].method).toBe("POST");
+    expect(JSON.parse(String(call[1].body))).toEqual({ key: "ISO 9001:2015", style: "bibtex" });
+  });
+
+  it("cite without key or record reports a usage error, not a crash", async () => {
     stubApi({}, 500);
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 6, "tools/call", {
-      name: "format_citation",
+    const { result } = await rpc(server(), 13, "tools/call", {
+      name: "cite",
       arguments: { style: "bibtex" },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;
@@ -120,9 +218,8 @@ describe("relaton MCP server", () => {
 
   it("API failures surface as tool errors with the status", async () => {
     stubApi('{"title":"Not Found","status":404}', 404);
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 7, "tools/call", {
-      name: "get_record",
+    const { result } = await rpc(server(), 14, "tools/call", {
+      name: "get_document",
       arguments: { key: "does-not-exist" },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;
@@ -133,9 +230,8 @@ describe("relaton MCP server", () => {
 
   it("import-window 500s tell the agent to retry instead of looking like an outage", async () => {
     stubApi("Internal server error: D1_ERROR: Currently processing a long-running import.", 500);
-    const handler = createMcpHandler(() => createServer("https://api.relaton.org"));
-    const { result } = await rpc(handler, 8, "tools/call", {
-      name: "get_record",
+    const { result } = await rpc(server(), 15, "tools/call", {
+      name: "get_document",
       arguments: { key: "ISO 9001:2015" },
     });
     const text = (result.content as { type: string; text: string }[])[0]!.text;

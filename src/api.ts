@@ -18,13 +18,28 @@ export class ApiError extends Error {
 }
 
 export interface SearchQuery {
-  q?: string;
+  q: string;
   flavor?: string;
-  year?: number;
   doctype?: string;
   status?: string;
+  year?: number;
   limit?: number;
   cursor?: string;
+  /** Hybrid semantic retrieval (POST-free /v3/search flag; server default on). */
+  semantic?: boolean;
+}
+
+export interface ResolveQuery {
+  flavor?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface CiteInput {
+  key?: string;
+  record?: Record<string, unknown>;
+  style?: string;
+  lang?: string;
 }
 
 export interface ApiResult<T = unknown> {
@@ -63,46 +78,66 @@ async function getText(base: string, path: string, init?: RequestInit): Promise<
   return res.text();
 }
 
+// Ranked hybrid search (/v3/search, rank contract under docs/search-rank-contract.md):
+// relevance-ranked items, per-lane ranks, facets, and the next cursor in the body.
 export function searchDocuments(base: string, q: SearchQuery) {
-  return getJson(base, "v3/documents", {
+  return getJson(base, "v3/search", {
     q: q.q,
     flavor: q.flavor,
-    year: q.year,
     doctype: q.doctype,
     status: q.status,
+    year: q.year,
+    limit: q.limit,
+    cursor: q.cursor,
+    semantic: q.semantic === undefined ? undefined : q.semantic ? "1" : "0",
+  });
+}
+
+// Key-ordered filter listing (/v3/documents): same filters, no ranking, no q.
+export function listDocuments(base: string, q: Omit<SearchQuery, "q" | "semantic">) {
+  return getJson(base, "v3/documents", {
+    flavor: q.flavor,
+    doctype: q.doctype,
+    status: q.status,
+    year: q.year,
     limit: q.limit,
     cursor: q.cursor,
   });
 }
 
-export function resolveIdentifier(base: string, q: string, flavor?: string) {
-  return getJson(base, "v3/resolve", { q, flavor });
+export function resolveIdentifier(base: string, q: string, opts: ResolveQuery = {}) {
+  return getJson(base, "v3/resolve", { q, flavor: opts.flavor, limit: opts.limit, cursor: opts.cursor });
 }
 
-export function getRecord(base: string, key: string, format?: "json" | "xml" | "yaml") {
-  return getJson(base, `v3/documents/${encodeURIComponent(key)}`, format ? { format } : {});
+export function getDocument(base: string, key: string) {
+  return getJson(base, `v3/documents/${encodeURIComponent(key)}`);
 }
 
-export function getRecordText(base: string, key: string, format: "xml" | "yaml") {
+export function getDocumentText(base: string, key: string, format: "xml" | "yaml") {
   return getText(base, `v3/documents/${encodeURIComponent(key)}?format=${format}`);
 }
 
-export function getRelations(base: string, key: string, depth?: number, types?: string) {
+export function getGraph(base: string, key: string, depth?: number, types?: string) {
   return getJson(base, `v3/documents/${encodeURIComponent(key)}/graph`, { depth, types });
 }
 
-export function getCitationChain(base: string, key: string) {
-  return getJson(base, `v3/citations/${encodeURIComponent(key)}/chain`);
+export function getRealizations(base: string, key: string) {
+  return getJson(base, `v3/documents/${encodeURIComponent(key)}/realizations`);
 }
 
 export function getTimeline(base: string, key: string) {
   return getJson(base, `v3/documents/${encodeURIComponent(key)}/timeline`);
 }
 
-export async function formatCitation(
-  base: string,
-  input: { key?: string; record?: Record<string, unknown>; style?: string; lang?: string },
-): Promise<string> {
+export function getCitationChain(base: string, key: string) {
+  return getJson(base, `v3/citations/${encodeURIComponent(key)}/chain`);
+}
+
+export function getUpdates(base: string, since?: string) {
+  return getJson(base, "v3/updates", { since });
+}
+
+export async function cite(base: string, input: CiteInput): Promise<string> {
   const text = await getText(base, "v3/cite", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },

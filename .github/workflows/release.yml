@@ -1,0 +1,54 @@
+name: release
+
+# Tag-driven npm publish of @relaton/mcp under npm Trusted Publishing (OIDC):
+# no npm token exists anywhere. Push a tag `v<package.json version>` (the
+# owner cuts releases; the workflow refuses a tag that disagrees with
+# package.json).
+#
+# One-time setup on npmjs.com (owner): after the package exists, open
+# @relaton/mcp → Settings → Trusted publishing → Add a trusted publisher →
+# GitHub Actions: Organization or user `relaton`, Repository `relaton-mcp`,
+# Workflow filename `release.yml`, and tick "Allow npm publish" (configs
+# created after 2026-09-03 allow only staged publish by default). A fresh
+# trusted-publisher configuration must complete its first publish within
+# 2 days or it expires.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC claim for npm Trusted Publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Use a Trusted-Publishing-capable npm (>= 11.5.1)
+        run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Tag must match package.json version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "tag v$TAG != package.json $PKG — bump the package and re-tag" >&2
+            exit 1
+          fi
+      - name: Publish to npm (Trusted Publishing; provenance is automatic)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm publish --access public
+      - name: Dry run (workflow_dispatch, tag builds only publish)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: npm publish --dry-run --access public
