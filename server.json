@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "org.relaton/mcp",
   "title": "Relaton",
-  "description": "MCP access to the Relaton Index: ranked search, identifier resolution, 7-style citations, relation graph, realizations, timelines, per-flavor updates.",
+  "description": "MCP access to the Relaton Index: ranked search, resolve, citations, graph, timelines.",
   "version": "0.1.0",
   "websiteUrl": "https://mcp.relaton.org",
   "repository": {
