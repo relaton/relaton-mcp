@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // TypeScript source directly (type stripping), so these tests exercise the
 // shipped entry without a build step.
 const CLI = decodeURIComponent(new URL("../src/cli.ts", import.meta.url).pathname);
-const PKG_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
+const PKG_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url).pathname, "utf8")) as { version: string }).version;
 
 describe("relaton-mcp stdio CLI", () => {
   it("prints usage with --help", () => {
