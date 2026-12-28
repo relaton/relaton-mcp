@@ -1,6 +1,7 @@
 {
   "name": "@relaton/mcp",
   "version": "0.1.0",
+  "mcpName": "org.relaton/mcp",
   "description": "Relaton MCP server — Model Context Protocol access to the Relaton Index: ranked search, identifier resolution, citations in 7 styles, relation graph, realizations, timelines, per-flavor updates",
   "license": "BSD-2-Clause",
   "type": "module",
