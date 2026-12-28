@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 // The npm bin (`npx -y @relaton/mcp`) serves the same tool set over MCP's
 // stdio transport from the same createServer factory. Node 24 runs the
 // TypeScript source directly (type stripping), so these tests exercise the
 // shipped entry without a build step.
 const CLI = decodeURIComponent(new URL("../src/cli.ts", import.meta.url).pathname);
+const PKG_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 describe("relaton-mcp stdio CLI", () => {
   it("prints usage with --help", () => {
@@ -18,7 +20,7 @@ describe("relaton-mcp stdio CLI", () => {
   it("prints the package version with --version", () => {
     const res = spawnSync(process.execPath, [CLI, "--version"], { encoding: "utf8" });
     expect(res.status).toBe(0);
-    expect(res.stdout.trim()).toBe("0.1.0");
+    expect(res.stdout.trim()).toBe(PKG_VERSION);
   }, 30000);
 
   it("answers the MCP initialize handshake and lists the tools over stdio", async () => {
